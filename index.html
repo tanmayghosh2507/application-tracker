@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f3">
+    <title>Application tracker</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Application tracker home">
+          <span class="brand-mark">a.</span>
+          <span>applied<span class="brand-dot">.</span></span>
+        </a>
+        <p class="nav-label">WORKSPACE</p>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+          <button class="nav-item" data-view="applications"><span class="nav-icon">▤</span> Applications <span class="nav-count" id="nav-app-count">0</span></button>
+          <button class="nav-item" data-view="companies"><span class="nav-icon">▦</span> Companies</button>
+          <button class="nav-item" data-view="referrals"><span class="nav-icon">↗</span> Referrals</button>
+          <button class="nav-item" data-view="pending"><span class="nav-icon">◷</span> To apply <span class="nav-count" id="nav-pending-count">0</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="local-note"><span class="status-dot"></span><span>Saved on this device</span></div>
+          <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/1Bxx81nZxxDTA5-UvbZKyFAiTytdfCPMY5Ve-FzB5I74/edit?gid=0#gid=0" target="_blank" rel="noreferrer">Open Google Sheet <span>↗</span></a>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><strong id="current-page">Overview</strong></div>
+          <div class="top-actions">
+            <label class="button button-secondary import-button" for="sheet-import"><span aria-hidden="true">↑</span> Import sheet</label>
+            <input id="sheet-import" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <button class="button button-primary" data-open-dialog="application-dialog"><span aria-hidden="true">＋</span> Add application</button>
+          </div>
+        </header>
+
+        <section class="view active" id="view-overview">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">YOUR JOB SEARCH</p>
+              <h1>A little progress, every day.</h1>
+              <p class="subheading">Keep your applications, people, and next steps in one place.</p>
+            </div>
+            <div class="date-chip"><span class="date-icon">◷</span><span id="today-label"></span></div>
+          </div>
+
+          <div class="stats-grid">
+            <article class="stat-card stat-applied">
+              <div class="stat-top"><span class="stat-label">Total applied</span><button class="stat-add" data-add-counter="applied" aria-label="Add one to total applied">+1</button></div>
+              <div class="stat-value" id="count-applied">0</div>
+              <div class="stat-foot"><span class="mini-dot green"></span> Applications sent</div>
+            </article>
+            <article class="stat-card stat-process">
+              <div class="stat-top"><span class="stat-label">Process started</span><button class="stat-add process-add" data-add-counter="process" aria-label="Add one to process started">+1</button></div>
+              <div class="stat-value" id="count-process">0</div>
+              <div class="stat-foot"><span class="mini-dot blue"></span> Moving forward</div>
+            </article>
+            <article class="stat-card stat-rejected">
+              <div class="stat-top"><span class="stat-label">Rejected</span><button class="stat-add rejected-add" data-add-counter="rejected" aria-label="Add one to rejected">+1</button></div>
+              <div class="stat-value" id="count-rejected">0</div>
+              <div class="stat-foot"><span class="mini-dot rose"></span> Closed applications</div>
+            </article>
+            <article class="stat-card stat-pending">
+              <div class="stat-top"><span class="stat-label">Up next</span><span class="stat-icon">✳</span></div>
+              <div class="stat-value" id="count-pending">0</div>
+              <div class="stat-foot"><span class="mini-dot amber"></span> Companies to apply to</div>
+            </article>
+          </div>
+
+          <div class="overview-grid">
+            <section class="panel applications-panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent applications</h2></div>
+                <button class="text-button" data-navigate="applications">View all <span>→</span></button>
+              </div>
+              <div id="recent-applications" class="table-wrap"></div>
+            </section>
+            <section class="panel next-panel">
+              <div class="panel-heading">
+                <div><p class="eyebrow">ON YOUR RADAR</p><h2>Next to apply</h2></div>
+                <button class="icon-button" data-open-dialog="pending-dialog" aria-label="Add company to apply to">＋</button>
+              </div>
+              <div id="next-to-apply"></div>
+              <button class="panel-link" data-navigate="pending">See pending companies <span>→</span></button>
+            </section>
+          </div>
+          <section class="panel progress-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">THE BIG PICTURE</p><h2>Application pipeline</h2></div>
+              <span class="pipeline-total" id="pipeline-total">0 tracked</span>
+            </div>
+            <div id="pipeline-bars" class="pipeline-bars"></div>
+          </section>
+          <p class="privacy-note"><span>⌂</span> Your data is saved in this browser on this device.</p>
+        </section>
+
+        <section class="view" id="view-applications">
+          <div class="page-heading compact-heading">
+            <div><p class="eyebrow">TRACK EVERY STEP</p><h1>Applications</h1><p class="subheading">Update a status with one click; your totals update automatically.</p></div>
+            <button class="button button-primary" data-open-dialog="application-dialog"><span>＋</span> Add application</button>
+          </div>
+          <section class="panel">
+            <div class="panel-heading list-heading"><div><p class="eyebrow">YOUR PIPELINE</p><h2>All applications <span class="heading-count" id="application-list-count">0</span></h2></div>
+              <label class="search-box"><span>⌕</span><input id="application-search" type="search" placeholder="Search companies..." aria-label="Search applications"></label>
+            </div>
+            <div id="all-applications" class="table-wrap"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-companies">
+          <div class="page-heading compact-heading">
+            <div><p class="eyebrow">YOUR SHORTLIST</p><h1>Companies</h1><p class="subheading">A home for every company on your radar.</p></div>
+            <button class="button button-primary" data-open-dialog="company-dialog"><span>＋</span> Add company</button>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">COMPANY DIRECTORY</p><h2>All companies <span class="heading-count" id="company-list-count">0</span></h2></div></div>
+            <div id="all-companies"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-referrals">
+          <div class="page-heading compact-heading">
+            <div><p class="eyebrow">PEOPLE MAKE THE DIFFERENCE</p><h1>Referrals</h1><p class="subheading">Keep track of helpful people and warm introductions.</p></div>
+            <button class="button button-primary" data-open-dialog="referral-dialog"><span>＋</span> Add referral</button>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">YOUR NETWORK</p><h2>Referral contacts <span class="heading-count" id="referral-list-count">0</span></h2></div></div>
+            <div id="all-referrals"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-pending">
+          <div class="page-heading compact-heading">
+            <div><p class="eyebrow">MAKE THE NEXT MOVE</p><h1>To apply</h1><p class="subheading">Companies you’re planning to apply to next.</p></div>
+            <button class="button button-primary" data-open-dialog="pending-dialog"><span>＋</span> Add to list</button>
+          </div>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="eyebrow">PENDING APPLICATIONS</p><h2>Companies to apply to <span class="heading-count" id="pending-list-count">0</span></h2></div></div>
+            <div id="all-pending"></div>
+          </section>
+        </section>
+
+        <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      </main>
+    </div>
+
+    <dialog class="form-dialog" id="application-dialog">
+      <form id="application-form">
+        <div class="dialog-heading"><div><p class="eyebrow">NEW OPPORTUNITY</p><h2>Add application</h2></div><button class="close-button" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <label>Company name<input name="company" required maxlength="120" placeholder="e.g. Acme Inc."></label>
+        <label>Role title<input name="role" maxlength="120" placeholder="e.g. Product Designer"></label>
+        <div class="form-row">
+          <label>Status<select name="status"><option value="Applied">Applied</option><option value="Process started">Process started</option><option value="Rejected">Rejected</option><option value="Offer">Offer</option></select></label>
+          <label>Date<input name="date" type="date"></label>
+        </div>
+        <label>Referral contact <span class="optional">(optional)</span><input name="referral" maxlength="120" placeholder="Name of your contact"></label>
+        <label>Notes <span class="optional">(optional)</span><textarea name="notes" rows="2" maxlength="500" placeholder="Follow-up, interview notes, etc."></textarea></label>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Save application</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="company-dialog">
+      <form id="company-form">
+        <div class="dialog-heading"><div><p class="eyebrow">COMPANY DIRECTORY</p><h2>Add a company</h2></div><button class="close-button" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <label>Company name<input name="company" required maxlength="120" placeholder="e.g. Acme Inc."></label>
+        <label>Website <span class="optional">(optional)</span><input name="website" type="url" maxlength="240" placeholder="https://"></label>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Add company</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="referral-dialog">
+      <form id="referral-form">
+        <div class="dialog-heading"><div><p class="eyebrow">GROW YOUR NETWORK</p><h2>Add a referral</h2></div><button class="close-button" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <label>Contact name<input name="name" required maxlength="120" placeholder="e.g. Jordan Lee"></label>
+        <label>Company<input name="company" maxlength="120" placeholder="Where they work"></label>
+        <label>Email or profile link <span class="optional">(optional)</span><input name="contact" maxlength="240" placeholder="Email or LinkedIn URL"></label>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Add referral</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="pending-dialog">
+      <form id="pending-form">
+        <div class="dialog-heading"><div><p class="eyebrow">YOUR NEXT STEP</p><h2>Add to apply list</h2></div><button class="close-button" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <label>Company name<input name="company" required maxlength="120" placeholder="e.g. Acme Inc."></label>
+        <label>Role title <span class="optional">(optional)</span><input name="role" maxlength="120" placeholder="e.g. Product Designer"></label>
+        <label>Target date <span class="optional">(optional)</span><input name="date" type="date"></label>
+        <div class="dialog-actions"><button class="button button-secondary" type="button" data-close-dialog>Cancel</button><button class="button button-primary" type="submit">Add to list</button></div>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
