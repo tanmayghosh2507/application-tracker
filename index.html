@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f7f3">
     <title>Application tracker</title>
-    <link rel="stylesheet" href="styles.css?v=4">
+    <link rel="stylesheet" href="styles.css?v=8">
   </head>
   <body>
     <div class="app-shell">
@@ -71,13 +71,20 @@
             </article>
           </div>
 
-          <div class="overview-grid">
-            <section class="panel applications-panel">
+          <section class="panel applications-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent applications</h2></div>
+              <button class="text-button" data-navigate="applications">View all <span>→</span></button>
+            </div>
+            <div id="recent-applications" class="table-wrap"></div>
+          </section>
+          <div class="overview-bottom-grid">
+            <section class="panel progress-panel">
               <div class="panel-heading">
-                <div><p class="eyebrow">LATEST ACTIVITY</p><h2>Recent applications</h2></div>
-                <button class="text-button" data-navigate="applications">View all <span>→</span></button>
+                <div><p class="eyebrow">THE BIG PICTURE</p><h2>Application pipeline</h2></div>
+                <span class="pipeline-total" id="pipeline-total">0 tracked</span>
               </div>
-              <div id="recent-applications" class="table-wrap"></div>
+              <div id="pipeline-bars" class="pipeline-bars"></div>
             </section>
             <section class="panel next-panel">
               <div class="panel-heading">
@@ -88,13 +95,6 @@
               <button class="panel-link" data-navigate="pending">See pending companies <span>→</span></button>
             </section>
           </div>
-          <section class="panel progress-panel">
-            <div class="panel-heading">
-              <div><p class="eyebrow">THE BIG PICTURE</p><h2>Application pipeline</h2></div>
-              <span class="pipeline-total" id="pipeline-total">0 tracked</span>
-            </div>
-            <div id="pipeline-bars" class="pipeline-bars"></div>
-          </section>
           <p class="privacy-note"><span>⌂</span> Your data is saved locally in application-tracker/data.json.</p>
         </section>
 
@@ -113,12 +113,12 @@
 
         <section class="view" id="view-companies">
           <div class="page-heading compact-heading">
-            <div><p class="eyebrow">YOUR SHORTLIST</p><h1>Companies</h1><p class="subheading">A home for every company on your radar.</p></div>
+            <div><p class="eyebrow">YOUR SHORTLIST</p><h1>Companies</h1><p class="subheading">Track each opportunity, contact, and interview stage.</p></div>
             <button class="button button-primary" data-open-dialog="company-dialog"><span>＋</span> Add company</button>
           </div>
           <section class="panel">
-            <div class="panel-heading"><div><p class="eyebrow">COMPANY DIRECTORY</p><h2>All companies <span class="heading-count" id="company-list-count">0</span></h2></div></div>
-            <div id="all-companies"></div>
+            <div class="panel-heading"><div><p class="eyebrow">COMPANY TRACKER</p><h2>All companies <span class="heading-count" id="company-list-count">0</span></h2></div></div>
+            <div id="all-companies" class="table-wrap"></div>
           </section>
         </section>
 
@@ -192,6 +192,6 @@
       </form>
     </dialog>
 
-    <script src="app.js?v=4"></script>
+    <script src="app.js?v=8"></script>
   </body>
 </html>

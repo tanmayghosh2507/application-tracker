@@ -3,6 +3,26 @@
 
   const LEGACY_STORAGE_KEY = "application-tracker-v1";
   const statuses = ["Applied", "Process started", "Rejected", "Offer"];
+  const overviewCompanyColumns = [
+    { key: "name", label: "Company" },
+    { key: "poc", label: "POC" },
+    { key: "posting", label: "Posting" },
+    { key: "location", label: "Location" },
+    { key: "salary", label: "Salary" },
+    { key: "nextCall", label: "Next call" }
+  ];
+  const companyColumns = [
+    ...overviewCompanyColumns.slice(0, 5),
+    { key: "recruiterCall", label: "Recruiter Call" },
+    { key: "hrNotes", label: "HR Notes" },
+    { key: "technicalScreen", label: "Technical Screen" },
+    { key: "onSite", label: "OnSite" },
+    { key: "finalRound", label: "Final Round" }
+  ];
+  const editableCompanyFields = new Set([
+    ...overviewCompanyColumns.map(({ key }) => key),
+    "postingUrl", "recruiterCall", "hrNotes", "technicalScreen", "onSite", "finalRound"
+  ]);
   const defaultState = {
     applications: [],
     companies: [],
@@ -176,6 +196,28 @@
     return `<div class="company-cell"><span class="company-avatar">${escapeHtml(initials(application.company))}</span><span>${escapeHtml(application.company)}${application.role ? `<span class="cell-subtitle">${escapeHtml(application.role)}</span>` : ""}</span></div>`;
   }
 
+  function companyInput(company, field, label, extraClass = "") {
+    return `<input class="company-edit-input ${extraClass}" type="text" data-company-id="${escapeHtml(company.id)}" data-company-field="${field}" value="${escapeHtml(company[field] || "")}" placeholder="—" aria-label="${escapeHtml(label)} for ${escapeHtml(company.name)}" maxlength="1000">`;
+  }
+
+  function postingCell(company) {
+    const url = clean(company.postingUrl);
+    const safeUrl = /^https?:\/\//i.test(url) ? url : "";
+    return `<div class="company-posting-cell"><div class="company-posting-row">${companyInput(company, "posting", "Posting title")}${safeUrl ? `<a class="company-posting-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noreferrer" aria-label="Open ${escapeHtml(company.posting || "posting")}">↗</a>` : ""}</div>${companyInput(company, "postingUrl", "Posting URL", "company-posting-url")}</div>`;
+  }
+
+  function companyTable(companies, columns, showDelete) {
+    if (!companies.length) return emptyState("No companies saved yet", "Add a company to start tracking its role and interview details.");
+    const tableClass = columns === overviewCompanyColumns ? "overview-company-table" : "full-company-table";
+    return `<table class="data-table editable-company-table ${tableClass}"><thead><tr>${columns.map(({ label }) => `<th>${label}</th>`).join("")}</tr></thead><tbody>${companies.map((company) => `
+      <tr>${columns.map(({ key, label }) => {
+        if (key === "name" && showDelete) {
+          return `<td><div class="company-name-edit">${companyInput(company, key, label)}<button class="danger-action" data-delete="company" data-id="${escapeHtml(company.id)}" aria-label="Remove ${escapeHtml(company.name)}">×</button></div></td>`;
+        }
+        return `<td>${key === "posting" ? postingCell(company) : companyInput(company, key, label)}</td>`;
+      }).join("")}</tr>`).join("")}</tbody></table>`;
+  }
+
   function applicationRows(applications, includeActions) {
     if (!applications.length) return emptyState("Nothing here yet", "Add an application or import your spreadsheet to get started.");
     return `<table class="data-table"><thead><tr><th>Company / role</th><th>Status</th><th>Date</th>${includeActions ? "<th>Quick update</th>" : ""}</tr></thead><tbody>${applications.map((application) => `
@@ -202,8 +244,9 @@
     document.getElementById("nav-app-count").textContent = state.applications.length;
     document.getElementById("nav-pending-count").textContent = state.pending.length;
 
-    const recent = [...state.applications].sort(applicationSort).slice(0, 5);
-    document.getElementById("recent-applications").innerHTML = applicationRows(recent, false);
+    document.getElementById("recent-applications").innerHTML = companyTable(
+      state.companies.slice(0, 5), overviewCompanyColumns, false
+    );
 
     const next = state.pending.slice(0, 4);
     document.getElementById("next-to-apply").innerHTML = next.length
@@ -213,7 +256,7 @@
     const pipeline = [
       {
         name: "Awaiting response",
-        count: state.baseline.awaiting + state.applications.filter((application) => application.status === "Applied").length,
+        count: Math.max(0, applied - rejected - process),
         className: ""
       },
       { name: "Process started", count: process, className: "process" },
@@ -239,17 +282,7 @@
   function renderCompanies() {
     const container = document.getElementById("all-companies");
     document.getElementById("company-list-count").textContent = state.companies.length;
-    if (!state.companies.length) {
-      container.innerHTML = emptyState("Your company list is empty", "Add companies here or create an application to get started.");
-      return;
-    }
-    container.innerHTML = `<div class="directory-list">${[...state.companies].sort((a, b) => a.name.localeCompare(b.name)).map((company) => {
-      const applicationCount = state.applications.filter((entry) => normalizedCompany(entry.company) === normalizedCompany(company.name)).length;
-      const pendingCount = state.pending.filter((entry) => normalizedCompany(entry.company) === normalizedCompany(company.name)).length;
-      const detail = [company.details, applicationCount ? `${applicationCount} application${applicationCount === 1 ? "" : "s"}` : "", pendingCount ? "on apply list" : ""].filter(Boolean).join(" · ") || "On your shortlist";
-      const website = clean(company.website);
-      return `<div class="directory-row"><span class="company-avatar">${escapeHtml(initials(company.name))}</span><div class="directory-copy"><strong>${escapeHtml(company.name)}</strong><span>${escapeHtml(detail)}</span></div>${website ? `<a class="row-link" href="${escapeHtml(website)}" target="_blank" rel="noreferrer">Website ↗</a>` : ""}<button class="danger-action" data-delete="company" data-id="${escapeHtml(company.id)}" aria-label="Remove ${escapeHtml(company.name)}">×</button></div>`;
-    }).join("")}</div>`;
+    container.innerHTML = companyTable(state.companies, companyColumns, true);
   }
 
   function renderReferrals() {
@@ -466,6 +499,38 @@
       render();
       showToast("Removed from your list");
     }
+  });
+
+  document.addEventListener("change", (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const input = event.target.closest("input[data-company-field]");
+    if (!input) return;
+    const company = state.companies.find((entry) => entry.id === input.dataset.companyId);
+    const field = input.dataset.companyField;
+    if (!company || !editableCompanyFields.has(field)) return;
+
+    const value = clean(input.value);
+    if (field === "name") {
+      if (!value) {
+        showToast("Company name cannot be empty");
+        render();
+        return;
+      }
+      if (state.companies.some((entry) => entry.id !== company.id && normalizedCompany(entry.name) === normalizedCompany(value))) {
+        showToast("That company is already on your list");
+        render();
+        return;
+      }
+      const previousName = company.name;
+      company.name = value;
+      [...state.applications, ...state.referrals, ...state.pending].forEach((entry) => {
+        if (normalizedCompany(entry.company) === normalizedCompany(previousName)) entry.company = value;
+      });
+    } else {
+      company[field] = value;
+    }
+    saveState();
+    render();
   });
 
   document.getElementById("application-form").addEventListener("submit", (event) => {

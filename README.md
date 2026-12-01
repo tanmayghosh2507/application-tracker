@@ -2,6 +2,10 @@
 
 A local dashboard for tracking application totals, companies, referrals, and companies you plan to apply to.
 
+## Sample
+
+![Application tracker homepage](./homepage.png)
+
 ## Run locally
 
 From this folder, run:
@@ -21,6 +25,8 @@ The template has sections for summary counts, companies, referrals, and pending 
 ## Saving and backups
 
 After import, changes are saved to `data.json` in this folder. This local JSON file is the app's persistent state; it survives browser refreshes and server restarts. Updates in the app do **not** write back to the original Excel file.
+
+The Overview page has an editable recent-applications table, and the Companies page has the full editable interview-tracking table. Edits are saved to `data.json`.
 
 `data.json` is intentionally excluded from Git. Back it up before deleting or replacing this folder. Keep a copy named `<name>.json` (for example, `application-tracker-backup.json`); to restore the app, put that JSON file back in this folder as `data.json`.
 
