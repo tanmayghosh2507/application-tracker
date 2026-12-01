@@ -1,51 +1,94 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "application-tracker-v1";
+  const LEGACY_STORAGE_KEY = "application-tracker-v1";
   const statuses = ["Applied", "Process started", "Rejected", "Offer"];
   const defaultState = {
     applications: [],
     companies: [],
     referrals: [],
     pending: [],
-    baseline: { applied: 0, rejected: 0, process: 0 },
+    baseline: { applied: 0, rejected: 0, process: 0, awaiting: 0 },
     manualCounts: { applied: 0, rejected: 0, process: 0 }
   };
-  let state = loadState();
+  let state = normalizeState(defaultState);
   let toastTimer;
+  let saveQueue = Promise.resolve();
 
-  function loadState() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (!saved || typeof saved !== "object") return structuredClone(defaultState);
+  function normalizeState(saved) {
+    if (!saved || typeof saved !== "object") {
       return {
-        applications: Array.isArray(saved.applications) ? saved.applications : [],
-        companies: Array.isArray(saved.companies) ? saved.companies : [],
-        referrals: Array.isArray(saved.referrals) ? saved.referrals : [],
-        pending: Array.isArray(saved.pending) ? saved.pending : [],
-        baseline: {
-          applied: Number(saved.baseline && saved.baseline.applied) || 0,
-          rejected: Number(saved.baseline && saved.baseline.rejected) || 0,
-          process: Number(saved.baseline && saved.baseline.process) || 0
-        },
-        manualCounts: {
-          applied: Number(saved.manualCounts && saved.manualCounts.applied) || 0,
-          rejected: Number(saved.manualCounts && saved.manualCounts.rejected) || 0,
-          process: Number(saved.manualCounts && saved.manualCounts.process) || 0
-        }
+        applications: [],
+        companies: [],
+        referrals: [],
+        pending: [],
+        baseline: { ...defaultState.baseline },
+        manualCounts: { ...defaultState.manualCounts }
       };
-    } catch (error) {
-      console.error("Could not read saved application data.", error);
-      return structuredClone(defaultState);
     }
+    return {
+      applications: Array.isArray(saved.applications) ? saved.applications : [],
+      companies: Array.isArray(saved.companies) ? saved.companies : [],
+      referrals: Array.isArray(saved.referrals) ? saved.referrals : [],
+      pending: Array.isArray(saved.pending) ? saved.pending : [],
+      baseline: {
+        applied: Number(saved.baseline && saved.baseline.applied) || 0,
+        rejected: Number(saved.baseline && saved.baseline.rejected) || 0,
+        process: Number(saved.baseline && saved.baseline.process) || 0,
+        awaiting: Number.isFinite(Number(saved.baseline && saved.baseline.awaiting))
+          ? Number(saved.baseline.awaiting)
+          : Math.max(0,
+            (Number(saved.baseline && saved.baseline.applied) || 0) -
+            (Number(saved.baseline && saved.baseline.rejected) || 0) -
+            (Number(saved.baseline && saved.baseline.process) || 0))
+      },
+      manualCounts: {
+        applied: Number(saved.manualCounts && saved.manualCounts.applied) || 0,
+        rejected: Number(saved.manualCounts && saved.manualCounts.rejected) || 0,
+        process: Number(saved.manualCounts && saved.manualCounts.process) || 0
+      }
+    };
   }
 
   function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (error) {
+    const snapshot = JSON.stringify(state, null, 2);
+    const currentSave = saveQueue.then(async () => {
+      const response = await fetch("/api/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: snapshot
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not save local data.");
+      return true;
+    });
+    saveQueue = currentSave.catch((error) => {
       console.error("Could not save application data.", error);
-      showToast("Could not save — browser storage may be full.");
+      showToast(`Could not save local JSON file: ${error.message}`);
+      return false;
+    });
+    return saveQueue;
+  }
+
+  async function initialize() {
+    try {
+      const response = await fetch("/api/state", { cache: "no-store" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load saved application data.");
+
+      if (result.exists) {
+        state = normalizeState(result.state);
+        if (!Object.hasOwn(result.state.baseline || {}, "awaiting")) await saveState();
+      } else {
+        const legacyData = localStorage.getItem(LEGACY_STORAGE_KEY);
+        state = legacyData ? normalizeState(JSON.parse(legacyData)) : normalizeState(result.state);
+        if (await saveState() && legacyData) localStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
+      render();
+    } catch (error) {
+      console.error("Could not load application data.", error);
+      showToast(`Could not load local JSON file: ${error.message}`);
+      render();
     }
   }
 
@@ -170,7 +213,7 @@
     const pipeline = [
       {
         name: "Awaiting response",
-        count: Math.max(0, applied - rejected - process - state.applications.filter((application) => application.status === "Offer").length),
+        count: state.baseline.awaiting + state.applications.filter((application) => application.status === "Applied").length,
         className: ""
       },
       { name: "Process started", count: process, className: "process" },
@@ -397,8 +440,7 @@
     if (target.dataset.addCounter) {
       const counter = target.dataset.addCounter;
       if (!Object.hasOwn(state.manualCounts, counter)) return;
-      state.manualCounts.applied += 1;
-      if (counter !== "applied") state.manualCounts[counter] += 1;
+      state.manualCounts[counter] += 1;
       saveState();
       render();
       const labels = { applied: "Total applied", rejected: "Rejected", process: "Process started" };
@@ -518,5 +560,5 @@
   });
 
   document.getElementById("application-form").querySelector('[name="date"]').value = new Date().toISOString().slice(0, 10);
-  render();
+  initialize();
 }());

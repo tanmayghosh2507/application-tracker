@@ -1,19 +1,27 @@
 # Application tracker
 
-A local, browser-based dashboard for tracking job applications, companies, referrals, and applications you plan to submit.
+A local dashboard for tracking application totals, companies, referrals, and companies you plan to apply to.
 
 ## Run locally
 
-From the repository root, run:
+From this folder, run:
 
 ```bash
-python3 application-tracker/server.py
+python3 server.py
 ```
 
 Then open [http://127.0.0.1:8000](http://127.0.0.1:8000). No packages or build step are needed.
 
-## Load the Google Sheet
+## Initial import
 
-The linked sheet currently requires Google sign-in, so the app does not fetch it automatically. Choose **Import sheet** and select the `.xlsx` file directly, or export the sheet as a CSV (`File → Download → Comma Separated Values (.csv)`). Excel import runs on the local server and reads the workbook's summary counts, company details, referral contacts, and pending-company list. CSV import recognizes common headers for company, role, status, date, referral, and notes; if it cannot identify a company header, it uses the first column.
+For your initial data, choose **Import sheet** and select your existing `.xlsx` file. You can also start with the empty [application-tracker-template.xlsx](./application-tracker-template.xlsx), fill in its sections, then import it. CSV imports are supported too.
 
-The app stores data in this browser's local storage. The `+1` buttons update the totals directly; per-application status changes also adjust the totals. Use the original sheet as the source of truth if you need changes to sync back to Google Sheets.
+The template has sections for summary counts, companies, referrals, and pending companies. Keep the headers and layout in place when filling it out.
+
+## Saving and backups
+
+After import, changes are saved to `data.json` in this folder. This local JSON file is the app's persistent state; it survives browser refreshes and server restarts. Updates in the app do **not** write back to the original Excel file.
+
+`data.json` is intentionally excluded from Git. Back it up before deleting or replacing this folder. Keep a copy named `<name>.json` (for example, `application-tracker-backup.json`); to restore the app, put that JSON file back in this folder as `data.json`.
+
+The counter buttons are independent: adding to **Total applied**, **Rejected**, or **Process started** changes only that counter. Adding a company to **Up next** changes only the pending list.

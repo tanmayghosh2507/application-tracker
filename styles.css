@@ -62,7 +62,7 @@ button { cursor: pointer; }
 .button-primary:hover { background: #1f5738; }
 .button-secondary { background: #fff; border-color: #e1e6df; color: #46534b; }
 .button-secondary:hover { background: #f8faf7; }
-#csv-import { display: none; }
+#sheet-import { display: none; }
 .import-button { cursor: pointer; }
 
 .view { display: none; }

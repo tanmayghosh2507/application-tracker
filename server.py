@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import posixpath
 import re
+import tempfile
 import uuid
 import zipfile
 from email import policy
@@ -18,13 +20,24 @@ import xml.etree.ElementTree as ET
 
 
 APP_DIR = Path(__file__).resolve().parent
+STATE_FILE = APP_DIR / "data.json"
 HOST = "127.0.0.1"
 PORT = 8000
+APP_VERSION = "4"
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+MAX_STATE_BYTES = 5 * 1024 * 1024
 MAX_EXPANDED_BYTES = 30 * 1024 * 1024
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 DOC_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PKG_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+DEFAULT_STATE = {
+    "applications": [],
+    "companies": [],
+    "referrals": [],
+    "pending": [],
+    "baseline": {"applied": 0, "rejected": 0, "process": 0, "awaiting": 0},
+    "manualCounts": {"applied": 0, "rejected": 0, "process": 0},
+}
 
 
 def column_index(cell_reference: str) -> int:
@@ -84,6 +97,40 @@ def new_record(**values: object) -> dict[str, object]:
     return {"id": str(uuid.uuid4()), **values}
 
 
+def validate_state(state: object) -> dict[str, object]:
+    if not isinstance(state, dict):
+        raise ValueError("Saved state must be a JSON object.")
+    if any(not isinstance(state.get(key), list) for key in ("applications", "companies", "referrals", "pending")):
+        raise ValueError("Saved state is missing one or more application lists.")
+    if not isinstance(state.get("baseline"), dict) or not isinstance(state.get("manualCounts"), dict):
+        raise ValueError("Saved state is missing its counter values.")
+    return state
+
+
+def read_state() -> tuple[dict[str, object], bool]:
+    if not STATE_FILE.exists():
+        return json.loads(json.dumps(DEFAULT_STATE)), False
+    with STATE_FILE.open("r", encoding="utf-8") as state_file:
+        return validate_state(json.load(state_file)), True
+
+
+def write_state(state: dict[str, object]) -> None:
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=APP_DIR, prefix=".data-", suffix=".tmp", delete=False
+        ) as state_file:
+            temporary_path = Path(state_file.name)
+            json.dump(state, state_file, ensure_ascii=False, indent=2)
+            state_file.write("\n")
+            state_file.flush()
+            os.fsync(state_file.fileno())
+        os.replace(temporary_path, STATE_FILE)
+    finally:
+        if temporary_path is not None and temporary_path.exists():
+            temporary_path.unlink()
+
+
 def workbook_data(data: bytes) -> dict[str, object]:
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
@@ -141,11 +188,12 @@ def parse_count(value: str) -> int:
 
 
 def extract_tracker_data(rows: list[dict[int, str]]) -> dict[str, object]:
-    baseline = {"applied": 0, "rejected": 0, "process": 0}
+    baseline = {"applied": 0, "rejected": 0, "process": 0, "awaiting": 0}
     summary_labels = {
         "totalapplied": "applied",
         "rejected": "rejected",
         "processstarted": "process",
+        "awaitingresponse": "awaiting",
     }
     for row in rows:
         metric = summary_labels.get(normalized(row.get(0, "")))
@@ -157,6 +205,8 @@ def extract_tracker_data(rows: list[dict[int, str]]) -> dict[str, object]:
     if company_header_index is not None:
         for row in rows[company_header_index + 1 :]:
             name = row.get(0, "").strip()
+            if normalized(name) in {"referrals", "pendingcompanies"}:
+                break
             if not name:
                 if companies:
                     break
@@ -203,7 +253,11 @@ def extract_tracker_data(rows: list[dict[int, str]]) -> dict[str, object]:
             if company and normalized(company) != "pendingcompanies":
                 pending.append(new_record(company=company, role="", date=""))
 
-    if not companies and not referrals and not pending and not any(baseline.values()):
+    has_tracker_sections = any(
+        header is not None
+        for header in (company_header_index, referral_header_index, pending_header_index)
+    )
+    if not has_tracker_sections and not any(baseline.values()):
         raise ValueError("Could not find application totals, companies, referrals, or pending companies in this workbook.")
 
     return {
@@ -218,6 +272,53 @@ def extract_tracker_data(rows: list[dict[int, str]]) -> dict[str, object]:
 class TrackerHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, directory=str(APP_DIR), **kwargs)
+
+    def end_headers(self) -> None:
+        if not urlparse(self.path).path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_GET(self) -> None:
+        request = urlparse(self.path)
+        if request.path in {"/", "/index.html"} and request.query != f"v={APP_VERSION}":
+            self.send_response(302)
+            self.send_header("Location", f"/index.html?v={APP_VERSION}")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
+        if request.path != "/api/state":
+            super().do_GET()
+            return
+        try:
+            state, exists = read_state()
+        except (OSError, json.JSONDecodeError, ValueError) as error:
+            self._send_json(500, {"error": f"Could not read {STATE_FILE.name}: {error}"})
+            return
+        self._send_json(200, {"state": state, "exists": exists})
+
+    def do_PUT(self) -> None:
+        if urlparse(self.path).path != "/api/state":
+            self.send_error(404, "Not found")
+            return
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(400, {"error": "Invalid JSON upload size."})
+            return
+        if content_length <= 0 or content_length > MAX_STATE_BYTES:
+            self._send_json(413, {"error": "Saved application data is empty or too large."})
+            return
+        try:
+            state = validate_state(json.loads(self.rfile.read(content_length).decode("utf-8")))
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+            self._send_json(400, {"error": f"Invalid saved application data: {error}"})
+            return
+        try:
+            write_state(state)
+        except OSError as error:
+            self._send_json(500, {"error": f"Could not write {STATE_FILE.name}: {error}"})
+            return
+        self._send_json(200, {"saved": True})
 
     def do_POST(self) -> None:
         if urlparse(self.path).path != "/api/import-xlsx":
