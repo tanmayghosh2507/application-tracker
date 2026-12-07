@@ -218,6 +218,39 @@
       }).join("")}</tr>`).join("")}</tbody></table>`;
   }
 
+  function nextCallTimestamp(value) {
+    const text = clean(value);
+    if (!text) return null;
+    const dateMatch = text.match(/\b(?:(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?)/);
+    if (!dateMatch) {
+      const timestamp = Date.parse(text);
+      return Number.isNaN(timestamp) ? null : timestamp;
+    }
+
+    const rawYear = dateMatch[1] || dateMatch[6];
+    const parsedYear = Number(rawYear);
+    const year = rawYear ? (parsedYear < 100 ? 2000 + parsedYear : parsedYear) : new Date().getFullYear();
+    const month = Number(dateMatch[2] || dateMatch[4]);
+    const day = Number(dateMatch[3] || dateMatch[5]);
+    const date = new Date(year, month - 1, day);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+    return date.getTime();
+  }
+
+  function compareNextCall(first, second) {
+    const firstValue = clean(first.nextCall);
+    const secondValue = clean(second.nextCall);
+    if (!firstValue || !secondValue) return firstValue ? -1 : secondValue ? 1 : first.name.localeCompare(second.name);
+
+    const firstTime = nextCallTimestamp(firstValue);
+    const secondTime = nextCallTimestamp(secondValue);
+    if (firstTime !== null && secondTime !== null) return firstTime - secondTime;
+    if (firstTime !== null && secondTime === null) return -1;
+    if (firstTime === null && secondTime !== null) return 1;
+    return firstValue.localeCompare(secondValue, undefined, { numeric: true, sensitivity: "base" }) ||
+      first.name.localeCompare(second.name);
+  }
+
   function applicationRows(applications, includeActions) {
     if (!applications.length) return emptyState("Nothing here yet", "Add an application or import your spreadsheet to get started.");
     return `<table class="data-table"><thead><tr><th>Company / role</th><th>Status</th><th>Date</th>${includeActions ? "<th>Quick update</th>" : ""}</tr></thead><tbody>${applications.map((application) => `
@@ -245,7 +278,7 @@
     document.getElementById("nav-pending-count").textContent = state.pending.length;
 
     document.getElementById("recent-applications").innerHTML = companyTable(
-      state.companies.slice(0, 5), overviewCompanyColumns, false
+      [...state.companies].sort(compareNextCall), overviewCompanyColumns, false
     );
 
     const next = state.pending.slice(0, 4);
